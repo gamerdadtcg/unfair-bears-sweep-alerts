@@ -1,0 +1,4 @@
+{ "name": "opensea-sweep-alerts", "version": "1.0.0", "private": true, "type": "module",
+  "description": "Free Discord alerts for large NFT sweeps (5+ NFTs in one tx) across OpenSea",
+  "scripts": { "start": "node src/run.mjs", "dry": "node src/run.mjs --dry-run", "test": "node test/run.test.mjs", "estimate": "node src/run.mjs --estimate 24" },
+  "engines": { "node": ">=20" } }

@@ -1,0 +1,19 @@
+{
+  "minNfts": 5,
+  "countMode": "unique",
+  "sameCollectionOnly": false,
+  "chains": [],
+  "excludeChains": [],
+  "excludeCollections": [],
+  "minTotalUsd": 0,
+  "ignoreZeroValue": true,
+  "maxAlertsPerRun": 8,
+  "postOverflowNote": true,
+  "overlapSeconds": 180,
+  "bootstrapLookbackMinutes": 10,
+  "maxPages": 40,
+  "pageSize": 200,
+  "skipNsfwThumbnails": true,
+  "lookupBuyerUsername": true,
+  "showUsd": true
+}

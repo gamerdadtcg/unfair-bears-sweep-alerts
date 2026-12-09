@@ -1,0 +1,64 @@
+name: sweep-alerts
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # every 5 minutes (GitHub may delay runs a few minutes under load)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'live | dry-run | estimate'
+        default: 'live'
+concurrency:
+  group: sweep-alerts
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write   # cache cleanup + keepalive
+jobs:
+  sweeps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      GH_TOKEN: ${{ github.token }}
+      SWEEP_STATE: ${{ github.workspace }}/state/state.json
+      # Optional overrides (repo Variables). Empty = use config.json
+      SWEEP_MIN_NFTS: ${{ vars.SWEEP_MIN_NFTS }}
+      SWEEP_CHAINS: ${{ vars.SWEEP_CHAINS }}
+      SWEEP_EXCLUDE_CHAINS: ${{ vars.SWEEP_EXCLUDE_CHAINS }}
+      SWEEP_MIN_TOTAL_USD: ${{ vars.SWEEP_MIN_TOTAL_USD }}
+      SWEEP_MAX_ALERTS: ${{ vars.SWEEP_MAX_ALERTS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check secrets
+        id: gate
+        run: |
+          if [ -z "$OPENSEA_API_KEY" ] || [ -z "$DISCORD_WEBHOOK_URL" ]; then echo "Missing OPENSEA_API_KEY or DISCORD_WEBHOOK_URL secret, skipping."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Restore state
+        if: steps.gate.outputs.ok == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: sweep-state-restore-miss
+          restore-keys: sweep-state-
+      - name: Run
+        if: steps.gate.outputs.ok == 'true'
+        run: |
+          case "${{ github.event.inputs.mode }}" in
+            dry-run) node src/run.mjs --dry-run ;;
+            estimate) node src/run.mjs --estimate 24 ;;
+            *) node src/run.mjs ;;
+          esac
+      - name: Save state
+        if: steps.gate.outputs.ok == 'true' && github.event.inputs.mode != 'dry-run' && github.event.inputs.mode != 'estimate'
+        uses: actions/cache/save@v4
+        with:
+          path: state
+          key: sweep-state-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Prune old state caches and keep schedule alive
+        if: always()
+        run: |
+          gh cache list --key sweep-state- --sort created_at --order desc --limit 100 --json id --jq '.[3:][].id' | xargs -r -n1 gh cache delete || true
+          gh workflow enable sweeps.yml || true

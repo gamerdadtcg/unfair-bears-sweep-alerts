@@ -1,0 +1,142 @@
+{
+ "ethereum": {
+  "name": "Ethereum",
+  "symbol": "ETH",
+  "explorer": "https://etherscan.io"
+ },
+ "solana": {
+  "name": "Solana",
+  "symbol": "SOL",
+  "explorer": "https://solscan.io"
+ },
+ "optimism": {
+  "name": "Optimism",
+  "symbol": "ETH",
+  "explorer": "https://optimistic.etherscan.io"
+ },
+ "unichain": {
+  "name": "Unichain",
+  "symbol": "ETH",
+  "explorer": "https://uniscan.xyz"
+ },
+ "polygon": {
+  "name": "Polygon",
+  "symbol": "POL",
+  "explorer": "https://polygonscan.com"
+ },
+ "monad": {
+  "name": "Monad",
+  "symbol": "MON",
+  "explorer": "https://monadscan.com"
+ },
+ "shape": {
+  "name": "Shape",
+  "symbol": "ETH",
+  "explorer": "https://shapescan.xyz"
+ },
+ "flow": {
+  "name": "Flow",
+  "symbol": "FLOW",
+  "explorer": "https://evm.flowscan.io"
+ },
+ "hyperevm": {
+  "name": "HyperEVM",
+  "symbol": "HYPE",
+  "explorer": "https://hyperevmscan.io"
+ },
+ "sei": {
+  "name": "Sei",
+  "symbol": "SEI",
+  "explorer": "https://seiscan.io"
+ },
+ "hyperliquid": {
+  "name": "Hyperliquid",
+  "symbol": "USDC",
+  "explorer": "https://app.hyperliquid.xyz/explorer"
+ },
+ "soneium": {
+  "name": "Soneium",
+  "symbol": "ETH",
+  "explorer": "https://soneium.blockscout.com"
+ },
+ "ronin": {
+  "name": "Ronin",
+  "symbol": "RON",
+  "explorer": "https://explorer.roninchain.com"
+ },
+ "abstract": {
+  "name": "Abstract",
+  "symbol": "ETH",
+  "explorer": "https://abscan.org"
+ },
+ "megaeth": {
+  "name": "MegaETH",
+  "symbol": "ETH",
+  "explorer": "https://mega.etherscan.io"
+ },
+ "robinhood": {
+  "name": "Robinhood Chain",
+  "symbol": "ETH",
+  "explorer": "https://robin.etherscan.io"
+ },
+ "somnia": {
+  "name": "Somnia",
+  "symbol": "SOMI",
+  "explorer": "https://explorer.somnia.network"
+ },
+ "arc": {
+  "name": "Arc Chain",
+  "symbol": "USDC",
+  "explorer": "https://explorer.arc.io"
+ },
+ "base": {
+  "name": "Base",
+  "symbol": "ETH",
+  "explorer": "https://basescan.org"
+ },
+ "ape_chain": {
+  "name": "ApeChain",
+  "symbol": "APE",
+  "explorer": "https://apechain.blockscout.com"
+ },
+ "arbitrum": {
+  "name": "Arbitrum",
+  "symbol": "ETH",
+  "explorer": "https://arbiscan.io"
+ },
+ "avalanche": {
+  "name": "Avalanche",
+  "symbol": "AVAX",
+  "explorer": "https://snowtrace.io"
+ },
+ "gunzilla": {
+  "name": "GUNZ",
+  "symbol": "GUN",
+  "explorer": "https://gunzscan.io"
+ },
+ "ink": {
+  "name": "Ink",
+  "symbol": "ETH",
+  "explorer": "https://explorer.inkonchain.com"
+ },
+ "animechain": {
+  "name": "AnimeChain",
+  "symbol": "ANIME",
+  "explorer": "https://explorer.anime.xyz"
+ },
+ "bera_chain": {
+  "name": "Berachain",
+  "symbol": "BERA",
+  "explorer": "https://berascan.com"
+ },
+ "elysium": {
+  "name": "Elysium",
+  "symbol": "HYPE",
+  "explorer": "https://elysium.kinetiq.xyz/explorer"
+ },
+ "zora": {
+  "name": "Zora",
+  "symbol": "ETH",
+  "explorer": "https://explorer.zora.energy"
+ }
+}

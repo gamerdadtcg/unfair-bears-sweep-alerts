@@ -1,0 +1,47 @@
+{
+  "username": "",
+  "avatarUrl": "",
+  "color": "#FF7A00",
+  "colorByTier": {},
+  "footer": "via OpenSea • Unfair Bears",
+  "tiers": [
+    {
+      "minNfts": 20,
+      "title": "🐋🔥 WHALE SWEEP 🔥🐋",
+      "color": "#FF2D2D"
+    },
+    {
+      "minNfts": 10,
+      "title": "🚨🧹 BIG SWEEP 🧹🚨",
+      "color": "#FF7A00"
+    },
+    {
+      "minNfts": 1,
+      "title": "🧹💨 SWEEP ALERT 💨🧹",
+      "color": "#FF7A00"
+    }
+  ],
+  "description": "🧹 **{count} NFTs** vacuumed from **[{collection}]({collectionUrl})** in ONE tx{multi}\n{tagline}",
+  "taglines": [
+    "Floor got hoovered 🌪️",
+    "Bro said add to cart 🛒🔥",
+    "Somebody's feeling rich 🤑",
+    "Sweep szn is HERE 🧹🚀",
+    "Exit liquidity? Not today 😎",
+    "Max bidding energy 💪🐻",
+    "Wallet go brrr 💸",
+    "Degen hours 🕺🔥"
+  ],
+  "labels": {
+    "buyer": "🐻 Buyer",
+    "spent": "💰 Spent",
+    "avg": "🏷️ Avg each",
+    "chain": "⛓️ Chain",
+    "tx": "🔗 Tx"
+  },
+  "testPrefix": "🧪 TEST ALERT, not a live sweep. ",
+  "testTitlePrefix": "🧪 TEST | ",
+  "overflowNote": "🌊 +{n} more sweeps this round, skipped to keep chat clean 🧼",
+  "multiNote": " (+{n} other collections)",
+  "inlineFields": false
+}
