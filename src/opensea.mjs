@@ -1,5 +1,6 @@
 // Minimal OpenSea API v2 client with retry/backoff. Key comes from env only and is never logged.
 const BASE = process.env.OPENSEA_API_BASE || 'https://api.opensea.io/api/v2';
+const MAX_WAIT_MS = Number(process.env.OPENSEA_MAX_WAIT_MS || 30000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function osGet(path, params = {}, { retries = 4 } = {}) {
@@ -13,8 +14,12 @@ export async function osGet(path, params = {}, { retries = 4 } = {}) {
     catch (e) { if (i >= retries) throw new Error(`network error on ${path}`); await sleep(1000 * 2 ** i); continue; }
     if (res.ok) return res.json();
     if ((res.status === 429 || res.status >= 500) && i < retries) {
-      const ra = Number(res.headers.get('retry-after')) || 0;
-      await sleep(Math.max(ra * 1000, 1000 * 2 ** i));
+      // Hourly quota resets can be far away; never sleep more than maxWaitMs per retry.
+      const now = Date.now() / 1000;
+      const reset = Number(res.headers.get('x-resource-ratelimit-reset') || res.headers.get('x-ratelimit-reset')) || 0;
+      const wait = Math.max(Number(res.headers.get('retry-after')) || 0, reset > now ? reset - now : 0, 2 ** i);
+      if (wait * 1000 > MAX_WAIT_MS) throw new Error(`OpenSea ${res.status} rate limited on ${path}; quota resets in ${Math.round(wait / 60)} min`);
+      await sleep(wait * 1000);
       continue;
     }
     throw new Error(`OpenSea ${res.status} on ${path}`);

@@ -61,7 +61,7 @@ async function main() {
   const cand = groups.filter((g) => g.count >= cfg.minNfts).map((g) => ({ g, usd: usdValue(g.totals, prices) }));
 
   if (flag('--test')) {
-    const pick = cand.filter(({ g }) => passesFilters(g, { ...cfg, minTotalUsd: 0 }, null)).sort((a, b) => b.g.ts - a.g.ts)[0];
+    const pick = cand.filter(({ g, usd }) => passesFilters(g, cfg, usd)).sort((a, b) => b.g.ts - a.g.ts)[0];
     if (!pick) { log('no recent sweep found in the fetched window'); return; }
     const chains = await chainsInfo();
     const payload = buildPayload(pick.g, { style, cfg, chains, info: await enrich(pick.g), usd: pick.usd, test: true });
