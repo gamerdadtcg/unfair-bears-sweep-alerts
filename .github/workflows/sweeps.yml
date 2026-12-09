@@ -1,22 +1,25 @@
 name: sweep-alerts
 on:
   schedule:
-    - cron: '2-59/5 * * * *'   # every 5 minutes, offset by 2 (GitHub may delay runs under load)
+    - cron: '2-59/5 * * * *'   # every 5 minutes, offset by 2 (GitHub may delay or skip runs under load)
   workflow_dispatch:
     inputs:
       mode:
         description: 'live | dry-run | estimate'
         default: 'live'
+      trigger:
+        description: 'Set to keepalive by the backup chain. Leave empty otherwise.'
+        default: ''
 concurrency:
   group: sweep-alerts
   cancel-in-progress: false
 permissions:
   contents: read
-  actions: write   # cache cleanup + keepalive
+  actions: write   # cache cleanup + keepalive + backup chain
 jobs:
   sweeps:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 9
     env:
       OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
@@ -35,8 +38,8 @@ jobs:
       - name: Check secrets
         id: gate
         run: |
-          if [ -z "$OPENSEA_API_KEY" ] || [ -z "$DISCORD_WEBHOOK_URL" ]; then echo "Missing OPENSEA_API_KEY or DISCORD_WEBHOOK_URL secret, skipping."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Restore state
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then echo "Missing DISCORD_WEBHOOK_URL secret, skipping."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Restore state and cached OpenSea key
         if: steps.gate.outputs.ok == 'true'
         uses: actions/cache/restore@v4
         with:
@@ -44,6 +47,7 @@ jobs:
           key: sweep-state-restore-miss
           restore-keys: sweep-state-
       - name: Run
+        id: run
         if: steps.gate.outputs.ok == 'true'
         run: |
           case "${{ github.event.inputs.mode }}" in
@@ -51,14 +55,25 @@ jobs:
             estimate) node src/run.mjs --estimate 24 ;;
             *) node src/run.mjs ;;
           esac
-      - name: Save state
+      - name: Save state and cached OpenSea key
         if: steps.gate.outputs.ok == 'true' && github.event.inputs.mode != 'dry-run' && github.event.inputs.mode != 'estimate'
         uses: actions/cache/save@v4
         with:
           path: state
           key: sweep-state-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Prune old state caches and keep schedule alive
-        if: always()
+      - name: Backup chain (only if the cron has gone quiet)
+        if: always() && vars.SWEEP_CHAIN != 'off'
+        env:
+          THIS_RUN: ${{ github.run_id }}
         run: |
           gh cache list --key sweep-state- --sort created_at --order desc --limit 100 --json id --jq '.[3:][].id' | xargs -r -n1 gh cache delete || true
           gh workflow enable sweeps.yml || true
+          # If GitHub's own cron ran in the last 20 minutes, stay out of the way.
+          recent=$(gh run list --workflow sweeps.yml --event schedule --limit 5 --json createdAt --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 1200)] | length')
+          if [ "${recent:-0}" -gt 0 ]; then echo "Scheduled runs are alive, backup chain not needed."; exit 0; fi
+          # Single chain guarantee: if another run is queued or running, this chain link stops here.
+          others=$(gh run list --workflow sweeps.yml --limit 20 --json databaseId,status --jq "[.[] | select(.databaseId != $THIS_RUN) | select(.status == \"queued\" or .status == \"in_progress\" or .status == \"waiting\" or .status == \"pending\")] | length")
+          if [ "${others:-0}" -gt 0 ]; then echo "Another run is already queued or running, stopping this chain link."; exit 0; fi
+          echo "No scheduled run in 20 min. Sleeping 4 minutes, then dispatching the next run."
+          sleep 240
+          gh workflow run sweeps.yml --ref main -f trigger=keepalive

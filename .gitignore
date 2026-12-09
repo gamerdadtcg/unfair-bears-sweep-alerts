@@ -1,5 +1,5 @@
-node_modules
-state/
 *.url
 .env
 .opensea-key
+node_modules
+state/

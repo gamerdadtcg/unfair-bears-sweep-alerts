@@ -10,6 +10,7 @@ import path from 'node:path';
 import { loadConfig, loadStyle, loadChains, groupSales, passesFilters, buildPayload, usdValue, priceSymbol, ROOT } from './lib.mjs';
 import { fetchSales, getCollection, getAccount, getChains, getPrices } from './opensea.mjs';
 import { postWebhook } from './discord.mjs';
+import { initKey } from './keymgr.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
@@ -44,6 +45,8 @@ async function usdFor(groups) {
 }
 
 async function main() {
+  const fixtureFirst = val('--fixture');
+  if (!fixtureFirst) { const k = await initKey(); console.log(`OpenSea key source: ${k.source}${k.expiresAt ? ', expires ' + k.expiresAt : ''}`); }
   if (flag('--estimate')) return estimate(Number(val('--estimate') || 24));
   const state = loadState();
   const t = now();
