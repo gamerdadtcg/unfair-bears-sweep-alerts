@@ -10,10 +10,11 @@
   "maxAlertsPerRun": 8,
   "postOverflowNote": true,
   "overlapSeconds": 180,
-  "bootstrapLookbackMinutes": 30,
+  "bootstrapLookbackMinutes": 10,
   "maxPages": 40,
   "pageSize": 200,
   "skipNsfwThumbnails": true,
   "lookupBuyerUsername": true,
-  "showUsd": true
+  "showUsd": true,
+  "pageThrottleMs": 4000
 }

@@ -26,13 +26,26 @@ export async function osGet(path, params = {}, { retries = 4 } = {}) {
   }
 }
 
-/** All sale events with event_timestamp > after (and optionally < before), following pagination. */
-export async function fetchSales({ after, before, pageSize = 200, maxPages = 40, throttleMs = 250 }) {
+/**
+ * Recent sale events, newest first, WITHOUT the after/before params: on the free key, time filtered
+ * /events queries return 429 while the plain newest first listing works. Pages back with the cursor
+ * until the events are older than `stopAt` (unix seconds) or maxPages is hit.
+ */
+export async function fetchSales({ stopAt = 0, pageSize = 200, maxPages = 40, throttleMs = 250 }) {
   const out = []; let next; let pages = 0; let capped = false;
   do {
-    const d = await osGet('/events', { event_type: 'sale', after, before, limit: pageSize, next });
-    out.push(...(d.asset_events || []));
+    let d;
+    try { d = await osGet('/events', { event_type: 'sale', limit: pageSize, next }); }
+    catch (e) {
+      // Free key throttles pagination hard. If we already have some pages, work with them instead of failing the run.
+      if (pages > 0 && /429/.test(e.message)) { capped = true; break; }
+      throw e;
+    }
+    const evs = d.asset_events || [];
+    out.push(...evs);
     next = d.next; pages++;
+    const oldest = evs.length ? Math.min(...evs.map((e) => e.event_timestamp || 0)) : 0;
+    if (!evs.length || oldest <= stopAt) break;
     if (next && pages >= maxPages) { capped = true; break; }
     if (next) await sleep(throttleMs);
   } while (next);
