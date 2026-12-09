@@ -94,14 +94,29 @@ async function main() {
 }
 
 async function estimate(hours) {
+  const cache = process.env.SWEEP_ESTIMATE_CACHE;
   const t = now(), start = t - hours * 3600;
-  const r = await fetchSales({ after: start, before: t, pageSize: 200, maxPages: Number(val('--max-pages') || 2000), throttleMs: 300 });
-  const groups = groupSales(r.events, { ...cfg, minNfts: 1 });
-  const out = { hours, saleEvents: r.events.length, capped: r.capped, pages: r.pages };
+  let r;
+  if (cache && fs.existsSync(cache)) r = JSON.parse(fs.readFileSync(cache, 'utf8'));
+  else {
+    r = await fetchSales({ after: start, before: t, pageSize: 200, maxPages: Number(val('--max-pages') || 2000), throttleMs: Number(process.env.SWEEP_THROTTLE_MS || 300) });
+    if (cache) fs.writeFileSync(cache, JSON.stringify(r));
+  }
+  const groups = groupSales(r.events, cfg);
+  const big = groups.filter((g) => g.count >= cfg.minNfts);
+  const prices = await usdFor(big);
+  const rows = big.map((g) => ({ g, usd: usdValue(g.totals, prices) }));
+  const out = { hours, saleEvents: r.events.length, capped: r.capped, pages: r.pages, minNfts: cfg.minNfts, minTotalUsd: cfg.minTotalUsd,
+    chainsFilter: cfg.chains, excludedChains: cfg.excludeChains };
   for (const n of [3, 5, 10, 20]) out[`sweeps_${n}plus`] = groups.filter((g) => g.count >= n).length;
+  const pass = rows.filter(({ g, usd }) => passesFilters(g, cfg, usd));
+  out.passing_filter = pass.length;
+  out.passing_filter_10plus_nfts = pass.filter(({ g }) => g.count >= 10).length;
+  out.passing_filter_20plus_nfts = pass.filter(({ g }) => g.count >= 20).length;
+  out.usd_unknown = rows.filter(({ usd }) => usd == null).map(({ g }) => [...g.totals.keys()].join('+')).reduce((m, k) => ((m[k] = (m[k] || 0) + 1), m), {});
   const perChain = {};
-  for (const g of groups.filter((g) => g.count >= cfg.minNfts)) perChain[g.chain] = (perChain[g.chain] || 0) + 1;
-  out.at_threshold_by_chain = perChain;
+  for (const { g } of pass) perChain[g.chain] = (perChain[g.chain] || 0) + 1;
+  out.passing_by_chain = perChain;
   log(JSON.stringify(out, null, 1));
 }
 

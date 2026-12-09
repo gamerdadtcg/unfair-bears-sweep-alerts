@@ -5,7 +5,7 @@
   "chains": [],
   "excludeChains": [],
   "excludeCollections": [],
-  "minTotalUsd": 0,
+  "minTotalUsd": 10,
   "ignoreZeroValue": true,
   "maxAlertsPerRun": 8,
   "postOverflowNote": true,
