@@ -1,0 +1,67 @@
+name: daily-mints
+on:
+  schedule:
+    - cron: '0 17 * * *'   # 9:00 AM PST (winter)
+    - cron: '0 16 * * *'   # 9:00 AM PDT (summer); the once per day guard makes the extra run a no-op
+    - cron: '30 19 * * *'  # late retry if the morning runs were dropped
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'true = post even if already posted today or before 9 AM PT'
+        default: 'false'
+      dry_run:
+        description: 'true = print the messages, post nothing'
+        default: 'false'
+concurrency:
+  group: daily-mints
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  mints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENSEA_API_KEY: ${{ secrets.OPENSEA_API_KEY }}
+      DISCORD_MINTS_WEBHOOK_URL: ${{ secrets.DISCORD_MINTS_WEBHOOK_URL }}
+      MINTS_STATE: ${{ github.workspace }}/state/mints-state.json
+      SWEEP_STATE: ${{ github.workspace }}/state/state.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Work out today in Pacific time
+        id: day
+        run: |
+          echo "day=$(TZ=America/Los_Angeles date +%F)" >> "$GITHUB_OUTPUT"
+          if [ -z "$DISCORD_MINTS_WEBHOOK_URL" ]; then echo "Missing DISCORD_MINTS_WEBHOOK_URL secret, skipping."; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Already posted today?
+        id: posted
+        if: steps.day.outputs.ok == 'true' && github.event.inputs.force != 'true' && github.event.inputs.dry_run != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: state/mints-state.json
+          key: mints-posted-${{ steps.day.outputs.day }}
+          lookup-only: true
+      - name: Restore the sweep bot's renewed OpenSea key (read only)
+        if: steps.day.outputs.ok == 'true' && steps.posted.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: state
+          key: sweep-state-restore-miss
+          restore-keys: sweep-state-
+      - name: Post the daily mint list
+        id: run
+        if: steps.day.outputs.ok == 'true' && steps.posted.outputs.cache-hit != 'true'
+        run: |
+          args=""
+          [ "${{ github.event.inputs.force }}" = "true" ] && args="$args --force"
+          [ "${{ github.event.inputs.dry_run }}" = "true" ] && args="$args --dry-run"
+          node src/mints.mjs $args
+      - name: Remember that today is done
+        if: steps.run.outcome == 'success' && github.event.inputs.dry_run != 'true' && steps.posted.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: state/mints-state.json
+          key: mints-posted-${{ steps.day.outputs.day }}

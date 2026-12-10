@@ -48,3 +48,11 @@ Actions tab > sweep-alerts > Run workflow also supports `dry-run` and `estimate`
 - GitHub pauses scheduled workflows in public repos after 60 days with no repo activity. The workflow re-enables itself each run as a keepalive; if alerts ever stop, press Enable on the Actions tab.
 - If bundle orders are sold as one price, payment is counted once per `order_hash` so totals are not inflated.
 - The webhook URL and API key are never printed or committed.
+
+## Daily mint list (second bot, same repo)
+`.github/workflows/mints.yml` posts one list a day to its own webhook (secret `DISCORD_MINTS_WEBHOOK_URL`): mints live today (first stage started in the last 48 hours, or starts later today in Pacific time) and mints starting tomorrow, across all chains. Anything that started more than 48 hours ago is skipped.
+- Source: OpenSea API v2 `GET /drops?type=upcoming|featured|recently_minted` plus `GET /drops/{slug}` for the full stage schedule and supply.
+- Runs at 9 AM PT (crons at 16:00 and 17:00 UTC cover PDT and PST, plus a 19:30 UTC retry). A once per day guard (cache key `mints-posted-YYYY-MM-DD`) makes extra triggers no-ops. The sweep workflow also dispatches it if it has not posted yet today (after 9 AM PT, at most once an hour). Set repo Variable `MINTS_TRIGGER=off` to disable that.
+- Config and look: `mints-config.json` (cap per section, fresh window, chain filters, colors, footer, labels).
+- `node src/mints.mjs --dry-run` prints the messages without posting. The mints bot never uses the sweeps webhook.
+- Limit: OpenSea's drops calendar only covers drops created through OpenSea (SeaDrop and OpenSea Studio), not every mint on every chain.

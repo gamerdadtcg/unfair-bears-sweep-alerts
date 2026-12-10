@@ -61,6 +61,18 @@ jobs:
         with:
           path: state
           key: sweep-state-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Trigger the daily mints post if it has not run today
+        if: always() && vars.MINTS_TRIGGER != 'off'
+        run: |
+          day=$(TZ=America/Los_Angeles date +%F); hour=$(TZ=America/Los_Angeles date +%-H)
+          [ "$hour" -ge 9 ] || exit 0
+          done=$(gh cache list --key "mints-posted-$day" --json id --jq 'length')
+          [ "${done:-0}" -eq 0 ] || { echo "Mints already posted for $day."; exit 0; }
+          # do not retrigger more than once an hour (covers failures)
+          recent=$(gh run list --workflow mints.yml --limit 5 --json createdAt --jq '[.[] | select((now - (.createdAt | fromdateiso8601)) < 3600)] | length')
+          [ "${recent:-0}" -eq 0 ] || { echo "A mints run happened in the last hour, not retriggering."; exit 0; }
+          echo "Mints not posted for $day yet, dispatching daily-mints."
+          gh workflow run mints.yml --ref main
       - name: Backup chain (only if the cron has gone quiet)
         if: always() && vars.SWEEP_CHAIN != 'off'
         env:

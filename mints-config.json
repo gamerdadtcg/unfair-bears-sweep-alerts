@@ -1,0 +1,25 @@
+{
+  "freshHours": 48,
+  "capPerSection": 25,
+  "postWhenEmpty": true,
+  "postAfterHourPT": 9,
+  "chains": [],
+  "excludeChains": [],
+  "recentScanLimit": 60,
+  "staleStreakStop": 15,
+  "detailThrottleMs": 800,
+  "mentionNone": true,
+  "style": {
+    "color": "#FF7A00",
+    "footer": "via OpenSea • Unfair Bears",
+    "title": "🗓️ DAILY MINTS | {date}",
+    "sections": {
+      "live":     { "title": "🟢 LIVE TODAY", "emptyLine": "😴 Nothing fresh is live right now" },
+      "tomorrow": { "title": "⏭️ STARTING TOMORROW", "emptyLine": "😴 Nothing scheduled for tomorrow yet" }
+    },
+    "labels": { "chain": "⛓️", "price": "💰", "start": "⏰", "supply": "📦", "stage": "🎟️" },
+    "moreLine": "➕ {n} more not shown, see opensea.io/drops",
+    "emptyIntro": "😴 No fresh OpenSea mints today. Check back tomorrow, degens 🐻",
+    "intro": "🔥 **{live}** live today | ⏭️ **{tomorrow}** starting tomorrow. Mints older than 48 hours are skipped."
+  }
+}
