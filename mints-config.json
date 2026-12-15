@@ -44,15 +44,14 @@
     "throttleMs": 3500,
     "minMinters": 3,
     "maxTotalSupply": 1000000,
-    "enrichTop": 30,
+    "enrichTop": 80,
     "keepTop": 12,
     "excludeRegex": "position|slipstream|deposit|certificate|receipt|uniswap|pancake|liquidity|vault|\\blp\\b|staking|bridge|galxe|layer3|\\bcube\\b|quest|attendance|poap|zealy|badge|passport|ticket|\\btest\\b"
   },
   "highlight": {
     "enabled": true,
-    "window": "7d",
-    "minMints": 3,
-    "limit": 25
+    "limit": 40,
+    "minMints": 1
   },
   "magicEdenLaunchpad": {
     "enabled": true,

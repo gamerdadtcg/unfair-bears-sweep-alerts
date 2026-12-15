@@ -64,47 +64,65 @@ export async function activityItems(cfg, chains, now = Date.now(), log = () => {
   const ts = r.events.map((e) => e.event_timestamp); const spanMin = ts.length ? Math.max(1, Math.round((Math.max(...ts) - Math.min(...ts)) / 60)) : 0;
   log(`mint activity: ${r.events.length} mint events over ${spanMin} min (${r.pages} pages${r.capped ? ', stopped early' : ''})`);
   const groups = aggregateMints(r.events, a).slice(0, a.enrichTop);
-  const items = [];
+  const items = []; const maxAgeMs = (cfg.freshHours || 48) * 36e5; let old = 0, unknown = 0;
   for (const g of groups) {
+    if (items.length >= a.keepTop) break;
     const c = await osGet(`/collections/${encodeURIComponent(g.slug)}`).catch(() => null); await sleep(500);
     if (c && (c.is_disabled || c.is_nsfw)) continue;
     if (c && Number(c.total_supply) > a.maxTotalSupply) continue;
-    const age = c?.created_date ? (now - Date.parse(c.created_date)) / 864e5 : null;
+    // Hard rule: the mint must have started within the last freshHours. OpenSea created_date is the proxy; unknown age is dropped.
+    const created = c?.created_date ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(c.created_date) ? c.created_date : c.created_date + 'Z') : NaN;
+    if (!Number.isFinite(created)) { unknown++; continue; }
+    const age = (now - created) / 864e5;
+    if (now - created > maxAgeMs) { old++; continue; }
     const name = c?.name || g.name || g.slug;
     const osUrl = `https://opensea.io/collection/${encodeURIComponent(g.slug)}`;
     const site = projectLink(c?.project_url);
     const [topTx, topQty] = [...g.tx.entries()].sort((x, y) => y[1] - x[1])[0];
     const price = cfg.rpcPrice ? await onchainPrice(g.chain, topTx, topQty) : null;
     const verified = c?.safelist_status === 'verified';
-    const boost = age !== null && age <= 7 ? 2 : age !== null && age <= 30 ? 1.5 : 1;
     items.push({
       key: g.key, source: 'opensea-activity', kind: 'live', name, chain: g.chain, chainName: chainName(chains, g.chain),
-      price: price || 'see mint page', status: `LIVE, last mint ${ago(g.lastTs, now)}`, start: null,
+      price: price || 'see mint page', status: `LIVE, last mint ${ago(g.lastTs, now)}`, start: null, startedAt: created,
       url: site || osUrl, osUrl, siteLink: !!site,
       supply: c?.total_supply ? `${Number(c.total_supply).toLocaleString('en-US')} minted so far` : null,
-      activity: `${plural(g.mints, 'mint')} by ${plural(g.minters.size, 'wallet')} in ~${spanMin}m` + (age !== null ? `, created ${age < 1 ? 'today' : Math.round(age) + 'd ago'}` : ''),
-      verified, dyor: !verified, score: g.minters.size * boost, image: c?.image_url || g.sample?.image_url || null,
+      activity: `${plural(g.mints, 'mint')} by ${plural(g.minters.size, 'wallet')} in ~${spanMin}m` + `, created ${age < 1 ? Math.max(1, Math.round(age * 24)) + 'h ago' : Math.round(age) + 'd ago'}`,
+      verified, dyor: !verified, score: g.minters.size, image: c?.image_url || g.sample?.image_url || null,
     });
   }
+  log(`mint activity age filter: kept ${items.length}, dropped ${old} older than ${cfg.freshHours || 48}h, ${unknown} with unknown age`);
   return items.sort((x, y) => y.score - x.score).slice(0, a.keepTop);
 }
 
-/* ---------- 2. Highlight (keyless public API) ---------- */
-export async function highlightItems(cfg, chains) {
+/* ---------- 2. Highlight (keyless public API). Uses the "recent" discover feed (newest collections first), then reads each
+   collection's createdAt and mint sales. Kept only if the collection was created within freshHours and a mint sale is live. ---------- */
+export async function highlightItems(cfg, chains, now = Date.now()) {
   const h = cfg.highlight; if (!h?.enabled) return [];
-  const r = await fetch(`https://api.highlight.xyz/collection/trending?window=${h.window}&limit=${h.limit}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+  const r = await fetch(`https://api.highlight.xyz/collection/discover?sort=recent&limit=${h.limit}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`Highlight ${r.status}`);
   const d = await r.json();
-  return (d.items || []).filter((it) => Number(it.mintCount || 0) >= (h.minMints || 3)).map((it) => {
+  const maxAgeMs = (cfg.freshHours || 48) * 36e5; const out = [];
+  for (const it of d.items || []) {
+    if (Number(it.mintCount || 0) < (h.minMints ?? 1)) continue;
+    const det = await fetch(`https://api.highlight.xyz/collection/${encodeURIComponent(it.highlightId)}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    await sleep(250);
+    if (!det || det.status !== 'Live') continue;
+    const created = Date.parse(det.createdAt || '');
+    if (!Number.isFinite(created) || now - created > maxAgeMs) continue;
+    const sales = (det.sales || []).filter((s) => s.status === 'Live' && (!s.endAt || Date.parse(s.endAt) > now) && (!s.startAt || Date.parse(s.startAt) <= now));
+    if (!sales.length) continue;
     const chain = ID_TO_CHAIN[it.chainId] || String(it.chainId);
     const [, contract] = String(it.collectionId || '').split(':');
     const sym = it.currency?.symbol || RPCS[chain]?.symbol || 'ETH';
     const p = Number(it.price);
-    return { key: `${chain}:${String(contract).toLowerCase()}`, source: 'highlight', kind: 'live', name: it.name || 'Highlight mint', chain, chainName: chainName(chains, chain),
-      price: p === 0 ? 'Free' : `${fmtNum(p)} ${sym}`, status: `LIVE, trending on Highlight (${h.window})`, start: null,
-      url: `https://highlight.xyz/mint/${it.highlightId}`, osUrl: null, supply: null, activity: `${plural(Number(it.mintCount), 'mint')} in ${h.window}`,
-      verified: false, dyor: true, score: 0.5 + Number(it.mintCount || 0) / 100, image: null };
-  });
+    const ageH = (now - created) / 36e5;
+    out.push({ key: `${chain}:${String(contract).toLowerCase()}`, source: 'highlight', kind: 'live', name: it.name || 'Highlight mint', chain, chainName: chainName(chains, chain),
+      price: p === 0 ? 'Free' : `${fmtNum(p)} ${sym}`, status: 'LIVE on Highlight', start: null, startedAt: created,
+      url: `https://highlight.xyz/mint/${it.highlightId}`, osUrl: null, supply: null,
+      activity: `${plural(Number(it.mintCount), 'mint')}, created ${ageH < 1 ? 'under 1h ago' : Math.round(ageH) + 'h ago'}`,
+      verified: false, dyor: true, score: 0.5 + Number(it.mintCount || 0) / 100, image: null });
+  }
+  return out;
 }
 
 /* ---------- 3. Magic Eden launchpad (Solana + EVM calendar). Often empty: ME has stopped launching new drops. ---------- */

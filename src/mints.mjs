@@ -66,6 +66,14 @@ export async function gather(now) {
 }
 
 /** Merge all sources: dedupe by chain+contract (OpenSea drops win, then Highlight, then activity), then rank. */
+/** Hard rule: a live entry must have a known mint start within cfg.freshHours (48h). Unknown age is dropped. Upcoming ('tomorrow') entries are not affected. */
+export function freshEnough(it, now, cfg) {
+  if (it.kind !== 'live') return true;
+  const t = it.startedAt ?? (it.start ? +new Date(it.start) : NaN);
+  if (!Number.isFinite(t)) return false;
+  return now - t <= (cfg.freshHours || 48) * 36e5;
+}
+
 export function mergeItems(lists) {
   const seen = new Set(); const out = [];
   for (const it of lists.flat()) {
@@ -98,18 +106,21 @@ async function main() {
     const f = JSON.parse(fs.readFileSync(fixture, 'utf8'));
     const lists = [[]];
     for (const d of f.drops) { const detail = f.details?.[d.collection_slug] || null; const start = firstStart(d, detail); const kind = classify(start, now, cfg); if (kind) lists[0].push(dropToItem(d, detail, start, kind, chains)); }
-    if (f.extra) lists.push(f.extra.map((x) => ({ ...x, start: x.start ? new Date(x.start) : null })));
+    if (f.extra) lists.push(f.extra.map((x) => ({ ...x, start: x.start ? new Date(x.start) : null, startedAt: x.startedAt ? +new Date(x.startedAt) : x.startedAt })));
     items = mergeItems(lists);
   } else {
     const k = await initKey(); log(`OpenSea key source: ${k.source}`);
     const lists = [await gather(now)]; const report = [`opensea-drops: ${lists[0].length}`];
-    const sources = [['highlight', () => highlightItems(cfg, chains)], ['magiceden-launchpad', async () => (await magicEdenItems(cfg, chains, now)).map((x) => ({ ...x, kind: classify(x.start, now, cfg) })).filter((x) => x.kind)], ['opensea-activity', () => activityItems(cfg, chains, now.getTime(), log)]];
+    const sources = [['highlight', () => highlightItems(cfg, chains, now.getTime())], ['magiceden-launchpad', async () => (await magicEdenItems(cfg, chains, now)).map((x) => ({ ...x, kind: classify(x.start, now, cfg) })).filter((x) => x.kind)], ['opensea-activity', () => activityItems(cfg, chains, now.getTime(), log)]];
     for (const [name, fn] of sources) {
       try { const r = await fn(); lists.push(r); report.push(`${name}: ${r.length}`); } catch (e) { log(`source ${name} failed: ${e.message}`); report.push(`${name}: FAILED`); }
     }
     log(`sources: ${report.join(', ')}`);
     items = mergeItems(lists);
   }
+  const before = items.filter((i) => i.kind === 'live').length;
+  items = items.filter((i) => freshEnough(i, now.getTime(), cfg));
+  log(`age filter (${cfg.freshHours}h): live ${before} -> ${items.filter((i) => i.kind === 'live').length}`);
   const { live, tomorrow } = rank(items);
   const cap = cfg.capLive || cfg.capPerSection;
   const msgs = buildMessages({ live: live.slice(0, cap), tomorrow: tomorrow.slice(0, cfg.capPerSection), moreLive: Math.max(0, live.length - cap), moreTomorrow: Math.max(0, tomorrow.length - cfg.capPerSection), chains, now, cfg });

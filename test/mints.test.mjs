@@ -2,6 +2,7 @@ import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'
 import assert from 'node:assert/strict'; import { spawn } from 'node:child_process';
 import { ptDay, addDays, classify, fmtPrice } from '../src/mints-lib.mjs';
 import { aggregateMints, projectLink } from '../src/mint-sources.mjs';
+import { freshEnough } from '../src/mints.mjs';
 
 const hits = { mints: [], sweeps: 0 };
 const srv = http.createServer((req, res) => { let b = ''; req.on('data', (d) => b += d); req.on('end', () => { if (req.url.startsWith('/mints')) hits.mints.push(JSON.parse(b)); else hits.sweeps++; res.writeHead(200, { 'content-type': 'application/json' }); res.end('{}'); }); });
@@ -23,9 +24,11 @@ drops.push(drop('token-priced', 'base', stage(-2, { price_currency_address: '0xa
 // extra sources: one duplicate of an OpenSea drop (must be deduped), two activity mints, one Magic Eden style upcoming
 const extra = [
   { key: 'base:0xfresh1', source: 'highlight', kind: 'live', name: 'Fresh 1 dupe', chain: 'base', chainName: 'Base', price: 'Free', status: 'LIVE', url: 'https://x.example/dupe', score: 1 },
-  { key: 'bsc:0xdegen', source: 'opensea-activity', kind: 'live', name: 'Degen Frogs', chain: 'bsc', chainName: 'BNB Chain', price: 'Free (0 BNB paid)', status: 'LIVE, last mint 2m ago', url: 'https://frogs.example/', osUrl: 'https://opensea.io/collection/degen-frogs', activity: '40 mints by 20 wallets in ~16m', dyor: true, score: 200 },
-  { key: 'robinhood:0xrh', source: 'opensea-activity', kind: 'live', name: 'RH Punks', chain: 'robinhood', chainName: 'Robinhood Chain', price: '~0.001 ETH each', status: 'LIVE, last mint 1m ago', url: 'https://opensea.io/collection/rh-punks', activity: '9 mints by 5 wallets in ~16m', dyor: true, score: 150 },
+  { key: 'bsc:0xdegen', source: 'opensea-activity', kind: 'live', name: 'Degen Frogs', chain: 'bsc', chainName: 'BNB Chain', price: 'Free (0 BNB paid)', status: 'LIVE, last mint 2m ago', url: 'https://frogs.example/', osUrl: 'https://opensea.io/collection/degen-frogs', activity: '40 mints by 20 wallets in ~16m', dyor: true, score: 200, startedAt: iso(-10) },
+  { key: 'robinhood:0xrh', source: 'opensea-activity', kind: 'live', name: 'RH Punks', chain: 'robinhood', chainName: 'Robinhood Chain', price: '~0.001 ETH each', status: 'LIVE, last mint 1m ago', url: 'https://opensea.io/collection/rh-punks', activity: '9 mints by 5 wallets in ~16m', dyor: true, score: 150, startedAt: iso(-30) },
   { key: 'me:soon', source: 'magiceden-launchpad', kind: 'tomorrow', name: 'ME Soon', chain: 'solana', chainName: 'Solana', price: '1 SOL', status: 'Magic Eden launchpad', start: iso(30), url: 'https://magiceden.io/launchpad/soon', score: 1, dyor: true },
+  { key: 'bsc:0xold', source: 'opensea-activity', kind: 'live', name: 'Old Degen', chain: 'bsc', chainName: 'BNB Chain', price: 'Free', status: 'LIVE', url: 'https://old.example/', startedAt: iso(-60), dyor: true, score: 300 },
+  { key: 'bsc:0xunk', source: 'opensea-activity', kind: 'live', name: 'Unknown Age', chain: 'bsc', chainName: 'BNB Chain', price: 'Free', status: 'LIVE', url: 'https://unk.example/', dyor: true, score: 300 },
 ];
 const fx = path.join(os.tmpdir(), 'mints-fixture.json'); fs.writeFileSync(fx, JSON.stringify({ drops, details, extra }));
 
@@ -44,6 +47,12 @@ for (const w of ['a', 'b', 'c']) evs.push(ev('adult-stuff', w, 'n' + w, { nft: {
 const agg = aggregateMints(evs, { excludeRegex: 'uniswap|position', minMinters: 3 });
 assert.deepEqual(agg.map((g) => g.slug), ['good-frogs']); assert.equal(agg[0].minters.size, 4);
 assert.equal(projectLink('https://twitter.com/x'), null); assert.equal(projectLink('http://insecure.example'), null); assert.equal(projectLink('https://mint.example/'), 'https://mint.example/');
+const FC = { freshHours: 48 };
+assert.equal(freshEnough({ kind: 'live', startedAt: +now - 47 * H }, now, FC), true);
+assert.equal(freshEnough({ kind: 'live', startedAt: +now - 49 * H }, now, FC), false);
+assert.equal(freshEnough({ kind: 'live' }, now, FC), false, 'unknown age dropped');
+assert.equal(freshEnough({ kind: 'live', start: new Date(+now + 5 * H) }, now, FC), true, 'starts later today kept');
+assert.equal(freshEnough({ kind: 'tomorrow', start: new Date(+now + 30 * H) }, now, FC), true);
 
 const stateFile = path.join(os.tmpdir(), 'mints-state-' + Date.now() + '.json');
 const run = (...a) => new Promise((res) => { const env = { ...process.env, MINTS_CAP: process.env.T_CAP || '25', MINTS_STATE: stateFile, MINTS_HOUR_PT: '0', DISCORD_MINTS_WEBHOOK_URL: `http://127.0.0.1:${port}/mints`, DISCORD_WEBHOOK_URL: `http://127.0.0.1:${port}/sweeps` };
@@ -60,6 +69,7 @@ assert.ok(!/\u2014|--/.test(text), 'dash in output');
 assert.ok(!text.includes('stale-old') && !text.includes('ended-stale') && !text.includes('nextweek'), 'stale or far drops excluded');
 assert.ok(text.includes('tomorrow1') && text.includes('token price, see page'));
 assert.match(text, /9 more not shown/); assert.ok(text.includes('LIVE TODAY (34)'));
+assert.ok(!text.includes('Old Degen') && !text.includes('Unknown Age'), 'older than 48h or unknown age dropped');
 assert.ok(text.includes('Degen Frogs') && text.includes('DYOR') && text.includes('RH Punks') && text.includes('ME Soon'));
 assert.ok(!text.includes('Fresh 1 dupe'), 'dupe across sources removed');
 assert.ok(all.includes('https://frogs.example/'), 'mint link is in the post');
