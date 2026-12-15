@@ -35,11 +35,11 @@ export async function osGet(path, params = {}, { retries = 4 } = {}) {
  * /events queries return 429 while the plain newest first listing works. Pages back with the cursor
  * until the events are older than `stopAt` (unix seconds) or maxPages is hit.
  */
-export async function fetchSales({ stopAt = 0, pageSize = 200, maxPages = 40, throttleMs = 250 }) {
+export async function fetchSales({ stopAt = 0, pageSize = 200, maxPages = 40, throttleMs = 250, eventType = 'sale' }) {
   const out = []; let next; let pages = 0; let capped = false;
   do {
     let d;
-    try { d = await osGet('/events', { event_type: 'sale', limit: pageSize, next }); }
+    try { d = await osGet('/events', { event_type: eventType, limit: pageSize, next }); }
     catch (e) {
       // Free key throttles pagination hard. If we already have some pages, work with them instead of failing the run.
       if (pages > 0 && /429/.test(e.message)) { capped = true; break; }

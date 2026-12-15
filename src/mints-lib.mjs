@@ -52,25 +52,35 @@ export function classify(start, now, cfg) {
   return null;
 }
 
-export function mintLine(item, chains) {
-  const { drop, detail, start } = item;
+/** Turn an OpenSea drops-API entry into the shared item shape. */
+export function dropToItem(drop, detail, start, kind, chains) {
   const ci = chains[drop.chain] || { name: drop.chain, symbol: 'ETH' };
-  const L = item.labels;
   const stage = headlineStage(drop, detail);
-  const name = clean(drop.collection_name || drop.collection_slug, 60);
   const url = drop.opensea_url && /^https:\/\//.test(drop.opensea_url) ? drop.opensea_url : `https://opensea.io/collection/${encodeURIComponent(drop.collection_slug)}`;
   const live = drop.is_minting;
-  const code = (s) => '`' + String(s).replace(/`/g, "'") + '`';
-  const parts = [
-    `${L.chain} ${code(ci.name)}`,
-    `${L.price} ${code(fmtPrice(stage, ci))}`,
-    `${L.start} ${code((live ? 'LIVE since ' : '') + fmtPT(start))}`,
-  ];
-  const sup = fmtSupply(detail);
-  if (sup) parts.push(`${L.supply} ${code(sup)}`);
   const stageName = stage?.label && stage.stage_type !== 'public_sale' ? clean(stage.label, 28) : null;
-  if (stageName) parts.push(`${L.stage} ${code(stageName)}`);
-  return `${live ? '🟢' : '🕒'} **[${name}](${url})**\n${parts.join('\n')}`;
+  return {
+    key: `${drop.chain}:${String(drop.contract_address || drop.collection_slug).toLowerCase()}`, source: 'opensea-drops', kind,
+    name: drop.collection_name || drop.collection_slug, chain: drop.chain, chainName: ci.name, price: fmtPrice(stage, ci),
+    status: live ? `LIVE since ${fmtPT(start)}` : (kind === 'live' ? `Started ${fmtPT(start)}` : null), start, url, osUrl: url,
+    supply: fmtSupply(detail), activity: stageName ? `Stage: ${stageName}` : null, verified: true, dyor: false, score: 100, isLive: live,
+  };
+}
+
+export function mintLine(item, L) {
+  const code = (s) => '`' + String(s).replace(/`/g, "'") + '`';
+  const name = clean(item.name, 60);
+  const live = item.kind === 'live';
+  const lines = [`${live ? '🟢' : '🕒'} **[${name}](${item.url})**`, `${L.chain} ${code(clean(item.chainName, 30).replace(/\\/g, ''))}`, `${L.price} ${code(item.price || 'see mint page')}`];
+  const when = item.start && !live ? fmtPT(item.start) : (item.status || (item.start ? fmtPT(item.start) : null));
+  if (item.kind === 'tomorrow' && item.start) lines.push(`${L.start} ${code(fmtPT(item.start))}`);
+  else if (when) lines.push(`${L.start} ${code(when)}`);
+  if (item.supply) lines.push(`${L.supply} ${code(item.supply)}`);
+  if (item.activity) lines.push(`${L.activity} ${code(clean(item.activity, 80).replace(/\\/g, ''))}`);
+  const links = [`[Mint page](${item.url})`]; if (item.osUrl && item.osUrl !== item.url) links.push(`[OpenSea](${item.osUrl})`);
+  lines.push(`${L.link} ${links.join(' | ')}`);
+  lines.push(item.dyor ? `${L.tag} \`⚠️ DYOR, unvetted\`` : `${L.tag} \`✅ ${item.source === 'opensea-drops' ? 'OpenSea drop' : 'Verified'}\``);
+  return lines.join('\n');
 }
 
 /** Split lines into embed descriptions under Discord's 4096 limit, keeping each mint block whole. */
@@ -87,7 +97,7 @@ const hexToInt = (h) => parseInt(String(h).replace('#', ''), 16);
 /** Build webhook payloads (each under Discord's 6000 char embed total). */
 export function buildMessages({ live, tomorrow, moreLive = 0, moreTomorrow = 0, chains, now, cfg }) {
   const st = cfg.style, color = hexToInt(st.color);
-  const labelled = (arr) => arr.map((it) => mintLine({ ...it, labels: st.labels }, chains));
+  const labelled = (arr) => arr.map((it) => mintLine(it, st.labels));
   const date = new Intl.DateTimeFormat('en-US', { timeZone: PT, weekday: 'short', month: 'short', day: 'numeric' }).format(now);
   const embeds = [];
   const total = live.length + tomorrow.length;

@@ -1,6 +1,6 @@
 {
   "freshHours": 48,
-  "capPerSection": 25,
+  "capPerSection": 15,
   "postWhenEmpty": true,
   "postAfterHourPT": 9,
   "chains": [],
@@ -14,12 +14,49 @@
     "footer": "via OpenSea • Unfair Bears",
     "title": "🗓️ DAILY MINTS | {date}",
     "sections": {
-      "live":     { "title": "🟢 LIVE TODAY", "emptyLine": "😴 Nothing fresh is live right now" },
-      "tomorrow": { "title": "⏭️ STARTING TOMORROW", "emptyLine": "😴 Nothing scheduled for tomorrow yet" }
+      "live": {
+        "title": "🟢 LIVE TODAY",
+        "emptyLine": "😴 No mint activity found right now"
+      },
+      "tomorrow": {
+        "title": "⏭️ STARTING TOMORROW",
+        "emptyLine": "😴 No scheduled drops found for tomorrow (OpenSea calendar and Magic Eden launchpad are quiet)"
+      }
     },
-    "labels": { "chain": "⛓️", "price": "💰", "start": "⏰", "supply": "📦", "stage": "🎟️" },
-    "moreLine": "➕ {n} more not shown, see opensea.io/drops",
+    "labels": {
+      "chain": "⛓️",
+      "price": "💰",
+      "start": "⏰",
+      "supply": "📦",
+      "stage": "🎟️",
+      "link": "🔗",
+      "activity": "📈",
+      "tag": "🏷️"
+    },
+    "moreLine": "➕ {n} more not shown",
     "emptyIntro": "😴 No fresh OpenSea mints today. Check back tomorrow, degens 🐻",
-    "intro": "🔥 **{live}** live today | ⏭️ **{tomorrow}** starting tomorrow. Mints older than 48 hours are skipped."
-  }
+    "intro": "🔥 **{live}** minting now | ⏭️ **{tomorrow}** starting tomorrow. ⚠️ Unvetted mints are tagged DYOR. Not financial advice."
+  },
+  "capLive": 15,
+  "activity": {
+    "enabled": true,
+    "maxPages": 30,
+    "throttleMs": 3500,
+    "minMinters": 3,
+    "maxTotalSupply": 1000000,
+    "enrichTop": 30,
+    "keepTop": 12,
+    "excludeRegex": "position|slipstream|deposit|certificate|receipt|uniswap|pancake|liquidity|vault|\\blp\\b|staking|bridge|galxe|layer3|\\bcube\\b|quest|attendance|poap|zealy|badge|passport|ticket|\\btest\\b"
+  },
+  "highlight": {
+    "enabled": true,
+    "window": "7d",
+    "minMints": 3,
+    "limit": 25
+  },
+  "magicEdenLaunchpad": {
+    "enabled": true,
+    "limit": 60
+  },
+  "rpcPrice": true
 }

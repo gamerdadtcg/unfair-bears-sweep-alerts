@@ -1,0 +1,21 @@
+{
+  "ethereum": { "rpc": "https://ethereum-rpc.publicnode.com", "id": 1, "symbol": "ETH" },
+  "base": { "rpc": "https://base-rpc.publicnode.com", "id": 8453, "symbol": "ETH" },
+  "arbitrum": { "rpc": "https://arbitrum-one-rpc.publicnode.com", "id": 42161, "symbol": "ETH" },
+  "optimism": { "rpc": "https://optimism-rpc.publicnode.com", "id": 10, "symbol": "ETH" },
+  "polygon": { "rpc": "https://polygon-bor-rpc.publicnode.com", "id": 137, "symbol": "POL" },
+  "bsc": { "rpc": "https://bsc-rpc.publicnode.com", "id": 56, "symbol": "BNB" },
+  "avalanche": { "rpc": "https://avalanche-c-chain-rpc.publicnode.com", "id": 43114, "symbol": "AVAX" },
+  "robinhood": { "rpc": "https://rpc.mainnet.chain.robinhood.com", "id": 4663, "symbol": "ETH" },
+  "soneium": { "rpc": "https://rpc.soneium.org", "id": 1868, "symbol": "ETH" },
+  "ink": { "rpc": "https://rpc-gel.inkonchain.com", "id": 57073, "symbol": "ETH" },
+  "ronin": { "rpc": "https://api.roninchain.com/rpc", "id": 2020, "symbol": "RON" },
+  "ape_chain": { "rpc": "https://rpc.apechain.com", "id": 33139, "symbol": "APE" },
+  "abstract": { "rpc": "https://api.mainnet.abs.xyz", "id": 2741, "symbol": "ETH" },
+  "hyperevm": { "rpc": "https://rpc.hyperliquid.xyz/evm", "id": 999, "symbol": "HYPE" },
+  "monad": { "rpc": "https://rpc.monad.xyz", "id": 143, "symbol": "MON" },
+  "unichain": { "rpc": "https://mainnet.unichain.org", "id": 130, "symbol": "ETH" },
+  "bera_chain": { "rpc": "https://rpc.berachain.com", "id": 80094, "symbol": "BERA" },
+  "zora": { "rpc": "https://rpc.zora.energy", "id": 7777777, "symbol": "ETH" },
+  "shape": { "rpc": "https://mainnet.shape.network", "id": 360, "symbol": "ETH" }
+}
